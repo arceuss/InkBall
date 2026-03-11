@@ -30,8 +30,8 @@ void CBoardObject::GetBoundingRect(RECT* rc)
 {
     rc->left   = (int)m_posX;
     rc->top    = (int)m_posY;
-    rc->right  = (int)((double)m_width + m_posX);
-    rc->bottom = (int)((double)m_height + m_posY);
+    rc->right  = (int)(m_posX + (double)m_width * m_scaleX);
+    rc->bottom = (int)(m_posY + (double)m_height * m_scaleY);
 }
 
 // ---------------------------------------------------------------------------
@@ -47,31 +47,29 @@ void CMovingObject::GetMovementRect(RECT* rc)
     if (m_height > h) h = m_height;
     h += 2;
 
-    if (m_prevPosX <= m_posX) {
-        rc->left = (int)m_prevPosX;
+    if (m_savePosX <= m_posX) {
+        rc->left = (int)m_savePosX;
         rc->right = w + (int)m_posX;
     } else {
         rc->left = (int)m_posX;
-        rc->right = w + (int)m_prevPosX;
+        rc->right = w + (int)m_savePosX;
     }
 
-    if (m_prevPosY <= m_posY) {
-        rc->top = (int)m_prevPosY;
+    if (m_savePosY <= m_posY) {
+        rc->top = (int)m_savePosY;
         rc->bottom = h + (int)m_posY;
     } else {
         rc->top = (int)m_posY;
-        rc->bottom = h + (int)m_prevPosY;
+        rc->bottom = h + (int)m_savePosY;
     }
 }
 
 void CMovingObject::PrepareToMove()
 {
-    m_prevPosX   = m_posX;
-    m_prevPosY   = m_posY;
-    m_saveWidth  = m_width;
-    m_saveHeight = m_height;
     m_savePosX   = m_posX;
     m_savePosY   = m_posY;
+    m_saveWidth  = m_width;
+    m_saveHeight = m_height;
 }
 
 // ---------------------------------------------------------------------------
@@ -93,9 +91,6 @@ CGameBoard::CGameBoard(HWND hWnd)
     m_nBoardPixelWidth = m_nBoardRight;   // 544 (used by WM_GETMINMAXINFO)
     m_nBoardPixelHeight = m_nBoardBottom; // 586
     m_nRenderMode = 0;
-
-    // Seed RNG (original: srand(time(NULL)) before InitDirectDraw)
-    srand((unsigned int)time(nullptr));
 
     // Initialize DirectDraw first (original order: InitDirectDraw, then managers)
     InitDirectDraw();
@@ -483,8 +478,9 @@ HRESULT CGameBoard::DisplayFrame(int fullRedraw, int forceActive)
     }
 
     // Present to front buffer
-    if (fullRedraw) {
+    if (fullRedraw || m_nForceRedraw) {
         hr = g_pDisplay->Present(nullptr);
+        m_nForceRedraw = 0;
     } else {
         // Present only dirty rects
         hr = S_OK;
@@ -496,6 +492,9 @@ HRESULT CGameBoard::DisplayFrame(int fullRedraw, int forceActive)
             }
         }
     }
+
+    // Clear dirty rect list
+    m_nDisplayUpdateRectCount = 0;
 
     return hr;
 }
@@ -663,36 +662,30 @@ HRESULT CGameBoard::PerformUpdate(unsigned int deltaMs, int fullRedraw)
         m_pTileManager->SetTiles(m_pScoreManager->m_nScore);
     }
 
-    // Phase 5: Test DDraw cooperative level and render
+    // Phase 5: Test DDraw cooperative level
     IDirectDraw7* pDD = nullptr;
     if (g_pDisplay) {
         pDD = g_pDisplay->GetDirectDraw();
     }
-    if (!pDD)
-        return E_FAIL;
-
-    HRESULT hr = pDD->TestCooperativeLevel();
-    if (hr >= 0) {
-        // Cooperative level OK - render frame
-        HRESULT result = DisplayFrame(fullRedraw, 0);
-        if (result < 0) {
-            if (result != DDERR_SURFACELOST)
-                return result;
+    if (pDD) {
+        HRESULT hr = pDD->TestCooperativeLevel();
+        if (hr == DDERR_SURFACELOST) {
             RestoreSurfaces();
-            DisplayFrame(1, 1);
+            m_nForceRedraw = 1;
+        } else if (hr == DDERR_WRONGMODE) {
+            CreateNewSurfaces();
+            m_nForceRedraw = 1;
         }
-        m_nDisplayUpdateRectCount = 0;
-        m_nForceRedraw = 0;
-        return 0;
     }
 
-    if (hr == DDERR_WRONGMODE) {
-        return CreateNewSurfaces();
-    }
+    // Phase 6: Render frame
+    HRESULT result = DisplayFrame(fullRedraw, 0);
 
-    // Other cooperative level errors (e.g., NOEXCLUSIVEMODE)
-    Sleep(10);
-    return 0;
+    // Clear dirty rect count
+    m_nDisplayUpdateRectCount = 0;
+    m_nForceRedraw = 0;
+
+    return result;
 }
 
 // ---------------------------------------------------------------------------
@@ -1079,8 +1072,8 @@ void KillPlayer(int cause)
 {
     if (!g_pCGameBoard || !g_pCGameManager) return;
 
-    int wasInactive = (g_pCGameManager->m_bBoardActive == 0);
-    g_pCGameManager->m_bBoardActive = 0;
+    int wasPaused = (g_pCGameManager->m_bIsPaused == 0);
+    g_pCGameManager->m_bIsPaused = 0;
     g_pCGameManager->m_nLevelNumber = 0;
     g_pCGameManager->m_nGameState = 0;
 
@@ -1126,8 +1119,8 @@ void KillPlayer(int cause)
         g_pCGameBoard->m_pTimeManager->DrawToSurface();
     }
 
-    if (!wasInactive) {
-        g_pCGameManager->m_bBoardActive = 1;
+    if (!wasPaused) {
+        g_pCGameManager->m_bIsPaused = 1;
     }
 }
 

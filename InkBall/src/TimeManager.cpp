@@ -90,13 +90,7 @@ void CTimeManager::SetTime(int nTimeMs)
 {
     m_nRemainingTimeMs = nTimeMs;
     m_bExpired = 0;
-    m_bVisible = 1;
-    m_nFlashElapsed = 0;
-    m_nSecondAccum = 0;
-    dword_464ADC = 0;
-    g_timeDigitCache[0] = -1;
-    g_timeDigitCache[1] = -1;
-    g_timeDigitCache[2] = -1;
+    // Original SetTime just sets time, clears expired, and calls DrawToSurface
     DrawToSurface();
 }
 
@@ -175,66 +169,52 @@ void CTimeManager::DrawToSurface()
 
 // ---------------------------------------------------------------------------
 // UpdateObject - per-frame countdown and flash/blink logic
-// Rewritten to exactly match decompiled original logic
 // ---------------------------------------------------------------------------
 void CTimeManager::UpdateObject(int nDeltaMs)
 {
+    if (m_nRemainingTimeMs == -1) return;  // unlimited time
     if (!m_bRunning) return;
 
-    int bFlashToggled = 0;
+    // Decrement timer
+    m_nRemainingTimeMs -= nDeltaMs;
 
-    if (m_bExpired) {
-        KillPlayer(0);
-    }
-    else {
-        unsigned int remaining = (unsigned int)m_nRemainingTimeMs;
-        if (remaining != (unsigned int)-1) {
-            if (remaining > (unsigned int)nDeltaMs) {
-                // Decrement timer
-                remaining -= nDeltaMs;
-                m_nRemainingTimeMs = (int)remaining;
+    // Flash when under 11 seconds (0x2AF8 ms)
+    if (m_nRemainingTimeMs < 11000) {
+        m_nFlashElapsed += (UINT)nDeltaMs;
 
-                // Flash/blink zone: under 11 seconds (0x2AF8)
-                if (remaining < 0x2AF8) {
-                    m_nFlashElapsed += (UINT)nDeltaMs;
-                    m_nSecondAccum += (UINT)nDeltaMs;
-
-                    if (m_nFlashElapsed >= 0x14Du) {
-                        m_nFlashElapsed = 0;
-                        bFlashToggled = 1;
-                        m_bVisible = (m_bVisible == 0) ? 1 : 0;
-                    }
-                    if (m_nSecondAccum >= 0x3E8u) {
-                        m_nSecondAccum = 0;
-                    }
-                }
-            }
-            else {
-                // Timer expired this frame
-                m_nRemainingTimeMs = 0;
-                m_bVisible = 1;
-                remaining = 0;
-            }
+        // Toggle visibility every 333ms (0x14D)
+        if (m_nFlashElapsed >= 333u) {
+            m_bVisible = m_bVisible ? 0 : 1;
+            m_nFlashElapsed = 0;
         }
-    }
-
-    // Redraw decision
-    if ((unsigned int)m_nRemainingTimeMs >= 0x3E8u || m_bExpired) {
-        m_bExpired = 0;
-        if (bFlashToggled != 1 &&
-            (unsigned int)m_nRemainingTimeMs / 0x3E8u == (unsigned int)dword_464ADC / 0x3E8u) {
-            goto skip_draw;
-        }
-    }
-    else {
-        // Under 1 second: mark visible and expired
+    } else {
         m_bVisible = 1;
-        m_bExpired = 1;
     }
 
-    // Call DrawToSurface (virtual call in original)
-    DrawToSurface();
+    // Track seconds boundary for redraw optimization
+    m_nSecondAccum += (UINT)nDeltaMs;
+    if (m_nSecondAccum >= 1000u) {
+        m_nSecondAccum -= 1000;
+        // Seconds changed - force redraw
+        int secs = m_nRemainingTimeMs / 1000;
+        if (secs != dword_464ADC) {
+            dword_464ADC = secs;
+            DrawToSurface();
+        }
+    }
 
-skip_draw:
-    dword_464ADC = m_nRemainingTimeMs;
+    // Handle timer flash redraws (between second boundaries)
+    if (m_nRemainingTimeMs < 11000) {
+        DrawToSurface();
+    }
+
+    // Timer expired
+    if (m_nRemainingTimeMs <= 0) {
+        m_nRemainingTimeMs = 0;
+        m_bExpired = 1;
+        m_bRunning = 0;
+        m_bVisible = 0;
+        DrawToSurface();
+        KillPlayer(0);  // time ran out
+    }
 }

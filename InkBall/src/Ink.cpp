@@ -246,25 +246,14 @@ void CInk::RedrawAllStrokes()
         pen.SetEndCap(Gdiplus::LineCapRound);
         pen.SetLineJoin(Gdiplus::LineJoinRound);
 
-        Gdiplus::SolidBrush brush(Gdiplus::Color(255, 0, 0, 0));
-        float dotRadius = INK_RENDER_WIDTH / 2.0f;
-
         for (int s = 0; s < m_nStrokeCount; s++) {
             InkStroke& stroke = m_aStrokes[s];
-            if (stroke.nPoints < 1) continue;
+            if (stroke.nPoints < 2) continue;
 
-            if (stroke.nPoints == 1) {
-                // Single-point stroke: draw a filled circle (dot)
-                graphics.FillEllipse(&brush,
-                    (float)stroke.pts[0].x - dotRadius,
-                    (float)stroke.pts[0].y - dotRadius,
-                    INK_RENDER_WIDTH, INK_RENDER_WIDTH);
-            } else {
-                for (int i = 0; i < stroke.nPoints - 1; i++) {
-                    graphics.DrawLine(&pen,
-                        stroke.pts[i].x, stroke.pts[i].y,
-                        stroke.pts[i + 1].x, stroke.pts[i + 1].y);
-                }
+            for (int i = 0; i < stroke.nPoints - 1; i++) {
+                graphics.DrawLine(&pen,
+                    stroke.pts[i].x, stroke.pts[i].y,
+                    stroke.pts[i + 1].x, stroke.pts[i + 1].y);
             }
         }
     }
@@ -382,6 +371,15 @@ void CInk::OnMouseMove(int x, int y)
                 pSurf->ReleaseDC(hdc);
             }
         }
+
+        // Queue display update for the segment area (with padding for AA fringe)
+        int pad = (int)(INK_RENDER_WIDTH) + 2;
+        RECT rcSeg;
+        rcSeg.left   = (lastPt.x < x ? lastPt.x : x) - pad;
+        rcSeg.top    = (lastPt.y < y ? lastPt.y : y) - pad;
+        rcSeg.right  = (lastPt.x > x ? lastPt.x : x) + pad;
+        rcSeg.bottom = (lastPt.y > y ? lastPt.y : y) + pad;
+        AddDisplayUpdateRect(&rcSeg);
     }
 
     m_bInkModified = 1;
@@ -401,29 +399,6 @@ void CInk::OnMouseUp(int x, int y)
         stroke.pts[stroke.nPoints].y = y;
         stroke.nPoints++;
     }
-
-    // If the stroke is just a single click (1 point = mousedown, 2nd = mouseup at same spot),
-    // draw a dot immediately onto the ink buffer
-    if (stroke.nPoints <= 2) {
-        if (g_pDisplay) {
-            IDirectDrawSurface7* pSurf = g_pDisplay->GetInkBuffer();
-            if (pSurf) {
-                HDC hdc = nullptr;
-                if (SUCCEEDED(pSurf->GetDC(&hdc)) && hdc) {
-                    Gdiplus::Graphics graphics(hdc);
-                    graphics.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
-                    Gdiplus::SolidBrush brush(Gdiplus::Color(255, 0, 0, 0));
-                    float dotRadius = INK_RENDER_WIDTH / 2.0f;
-                    graphics.FillEllipse(&brush,
-                        (float)stroke.pts[0].x - dotRadius,
-                        (float)stroke.pts[0].y - dotRadius,
-                        INK_RENDER_WIDTH, INK_RENDER_WIDTH);
-                    pSurf->ReleaseDC(hdc);
-                }
-            }
-        }
-    }
-
     stroke.bActive = FALSE;
 
     m_bDrawing = 0;

@@ -94,44 +94,47 @@ CBoardTile* BuildTileObject(int tileData, int col, int row)
     }
 
     case TILETYPE_OWF: {
-        int owfColor = subData & 0xF;
-        int dir = (subData >> 4) & 0xF;
+        int dir = subData & 0x3;
         CBoardTileOWF* pOWF = new CBoardTileOWF();
         pOWF->m_nSubType = SUBTYPEID_OWF;
-        pOWF->m_nColor = owfColor;
         pOWF->m_nDirection = dir;
-        pOWF->m_nBitmapIndex = 5 * dir + owfColor + 47;
+        pOWF->m_nBitmapIndex = 47 + dir * 5;
         pTile = pOWF;
         break;
     }
 
     case TILETYPE_RLGRAY: {
-        int initFrame  = subData & 0xF;
-        int timerUpVal = (subData >> 8) & 0xF;
-        int timerDnVal = (subData >> 4) & 0xF;
-        int bmpIdx = 5 * initFrame + 77;
-        BitmapRect* pRect = &g_CBitmapRects[bmpIdx];
-        int timerUp = 1000 * (timerUpVal + 1) / 2;
-        int timerDn = 1000 * (timerDnVal + 1) / 2;
-        CBoardTileRLGray* pRL = new CBoardTileRLGray(col, row, pRect, initFrame, timerUp, timerDn);
-        pRL->m_nBitmapIndex = bmpIdx;
+        int orient  = subData & 0xF;
+        int timerUp = (subData >> 4) & 0xFF;
+        int timerDn = (subData >> 12) & 0xFF;
+        // RLGray constructor: state, col, row, orient, timerUp, timerDn
+        CBoardTileRLGray* pRL = new CBoardTileRLGray();
+        pRL->m_nFlags = orient;
+        pRL->m_nAnimState = (orient != 0) ? 2 : 0;
+        pRL->m_nTimerUp = timerUp * 1000;
+        pRL->m_nTimerDown = timerDn * 1000;
+        pRL->m_nElapsed = 0;
+        pRL->m_nAnimElapsed = 0;
+        pRL->m_nBitmapIndex = 77 + orient;
         pTile = pRL;
         break;
     }
 
     case TILETYPE_RLCOLORED: {
-        int rlColor   = subData & 0xF;
-        int initFrame = (subData >> 4) & 0xF;
-        int bmpIdx = 5 * initFrame + rlColor + 77;
-        BitmapRect* pRect = &g_CBitmapRects[bmpIdx];
-        CBoardTileRLColored* pRL = new CBoardTileRLColored(col, row, pRect, rlColor, initFrame);
-        pRL->m_nBitmapIndex = bmpIdx;
+        int state    = subData & 0xF;
+        int wallClr  = (subData >> 4) & 0xF;
+        CBoardTileRLColored* pRL = new CBoardTileRLColored();
+        pRL->m_nFlags = state;
+        pRL->m_nColor = wallClr;
+        pRL->m_nAnimState = (state != 0) ? 2 : 0;
+        pRL->m_nElapsed = 0;
+        pRL->m_nBitmapIndex = 77 + state;
         pTile = pRL;
         break;
     }
 
     case TILETYPE_CHEVRON: {
-        int orient = (subData >> 4) & 0xF;
+        int orient = subData & 0x3;
         CBoardTileChevron* pChev = new CBoardTileChevron();
         pChev->m_nOrientation = orient;
         pChev->m_nBitmapIndex = 102 + orient;
@@ -148,12 +151,10 @@ CBoardTile* BuildTileObject(int tileData, int col, int row)
         break;
 
     case TILETYPE_BUMPER: {
-        int bmpColor = subData & 0xF;
-        int bmpOrient = (subData >> 4) & 0xF;
+        int orient = subData & 0x3;
         CBoardTileBumper* pBumper = new CBoardTileBumper();
-        pBumper->m_nColor = bmpColor;
-        pBumper->m_nOrientation = 2 * bmpOrient;
-        pBumper->m_nBitmapIndex = 5 * bmpOrient + bmpColor + 67;
+        pBumper->m_nOrientation = orient;
+        pBumper->m_nBitmapIndex = 67 + orient;
         pTile = pBumper;
         break;
     }
@@ -484,6 +485,7 @@ void CGameManager::PerformGameUpdate()
 
     DWORD dwNow = timeGetTime();
     DWORD dwDelta = (dwNow - m_dwLastTickTime) % 0x42;  // cap at 66ms (original uses modulo)
+    m_dwLastTickTime = dwNow;
 
     if (dwDelta == 0) return;
 
@@ -637,8 +639,6 @@ void CGameManager::PerformGameUpdate()
             dword_4DA6F8 = 0;
         }
     }
-
-    m_dwLastTickTime = dwNow;
 }
 
 // ---------------------------------------------------------------------------
