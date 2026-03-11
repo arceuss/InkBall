@@ -130,9 +130,9 @@ void CBall::UpdateObject(int deltaMs)
 
     double dt = (double)deltaMs / 1000.0;
 
-    // Save previous position
-    m_prevPosX = m_posX;
-    m_prevPosY = m_posY;
+    // Save previous position (for substep collision checks)
+    m_savePosX = m_posX;
+    m_savePosY = m_posY;
 
     // Integrate velocity
     m_posX += m_velX * dt;
@@ -148,8 +148,8 @@ void CBall::UpdateObject(int deltaMs)
     // Check non-deflecting tile collisions (drains, chevrons)
     CheckForBallCollisionWithNonDeflectingTile(this);
 
-    // Only check further if we actually moved
-    if ((int)m_posX != (int)m_prevPosX || (int)m_posY != (int)m_prevPosY) {
+    // Only check further if we actually moved (compare vs substep-start position)
+    if ((int)m_posX != (int)m_savePosX || (int)m_posY != (int)m_savePosY) {
         // Check ball-vs-ball collisions
         for (int i = 0; i < g_pCGameBoard->m_nBallCount; i++) {
             if (i != m_nBallIndex) {

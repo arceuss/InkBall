@@ -354,23 +354,9 @@ HRESULT CDisplay::Present(RECT* prcSrc)
 HRESULT CDisplay::Blt(int x, int y, IDirectDrawSurface7* pSrcSurface, RECT* prcSrc, DWORD dwFlags)
 {
     if (!m_pBackBuffer) return E_POINTER;
-    DWORD bltFlags = (dwFlags & 1) ? (DDBLT_KEYSRC | DDBLT_WAIT) : DDBLT_WAIT;
-
-    // If prcSrc is nullptr, query source surface dimensions for dest rect
-    if (!prcSrc) {
-        DDSURFACEDESC2 ddsd = {};
-        ddsd.dwSize = sizeof(ddsd);
-        pSrcSurface->GetSurfaceDesc(&ddsd);
-        RECT rcDst = { (LONG)x, (LONG)y,
-                       (LONG)(x + (LONG)ddsd.dwWidth),
-                       (LONG)(y + (LONG)ddsd.dwHeight) };
-        return m_pBackBuffer->Blt(&rcDst, pSrcSurface, nullptr, bltFlags, nullptr);
-    }
-
-    RECT rcDst = { (LONG)x, (LONG)y,
-                   (LONG)(x + (prcSrc->right - prcSrc->left)),
-                   (LONG)(y + (prcSrc->bottom - prcSrc->top)) };
-    return m_pBackBuffer->Blt(&rcDst, pSrcSurface, prcSrc, bltFlags, nullptr);
+    // Original uses BltFast (vtable+56) — faster than Blt, no stretch/clip
+    DWORD bltFastFlags = (dwFlags & 1) ? DDBLTFAST_SRCCOLORKEY : DDBLTFAST_WAIT;
+    return m_pBackBuffer->BltFast(x, y, pSrcSurface, prcSrc, bltFastFlags);
 }
 
 HRESULT CDisplay::Blt(int x, int y, CSurface* pSrc, RECT* prcSrc)
@@ -384,11 +370,9 @@ HRESULT CDisplay::BltToBoard(int x, int y, CSurface* pSrc, RECT* prcSrc)
 {
     CSurface* pGamePieces = g_pGamePiecesSurface;
     if (!pGamePieces || !m_pBoardBuffer) return E_INVALIDARG;
-    DWORD bltFlags = pGamePieces->m_bColorKeyed ? (DDBLT_KEYSRC | DDBLT_WAIT) : DDBLT_WAIT;
-    RECT rcDst = { (LONG)x, (LONG)y,
-                   (LONG)(x + (prcSrc->right - prcSrc->left)),
-                   (LONG)(y + (prcSrc->bottom - prcSrc->top)) };
-    return m_pBoardBuffer->Blt(&rcDst, pGamePieces->m_pSurface, prcSrc, bltFlags, nullptr);
+    // Original uses BltFast for board buffer blitting
+    DWORD bltFastFlags = pGamePieces->m_bColorKeyed ? DDBLTFAST_SRCCOLORKEY : DDBLTFAST_WAIT;
+    return m_pBoardBuffer->BltFast(x, y, pGamePieces->m_pSurface, prcSrc, bltFastFlags);
 }
 
 HRESULT CDisplay::ClearInk(RECT* prc)
