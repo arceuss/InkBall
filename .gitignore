@@ -1,0 +1,40 @@
+# Build outputs
+bin/
+obj/
+InkBall/bin/
+InkBall/obj/
+*.exe
+*.ilk
+*.pdb
+*.lib
+*.exp
+*.res
+*.recipe
+
+# VS files
+.vs/
+*.user
+*.suo
+*.ncb
+*.sdf
+*.opensdf
+*.VC.db
+*.VC.opendb
+*.tlog/
+
+# Analysis/decompilation files (not part of reconstruction)
+*.asm
+*.i64
+*.exe.c
+extracted_functions*.c
+decode_rects.py
+build_log.txt
+
+# Original binary resources (root-level duplicates / extraction artifacts)
+/BITMAP501_1.bmp
+/ICON101_1.ico
+/IKL20001_1.bin
+/MUI1_1.bin
+/inkball.rc
+en-US/
+InkBall/res/en-US/

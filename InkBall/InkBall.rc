@@ -1,0 +1,125 @@
+// ---------------------------------------------------------------------------
+// InkBall.rc - Resource script for InkBall
+// Reconstructed from Windows Vista InkBall resources
+// ---------------------------------------------------------------------------
+
+#include <windows.h>
+#include "src\resource.h"
+
+// ---------------------------------------------------------------------------
+// Icon
+// ---------------------------------------------------------------------------
+IDI_INKBALL  ICON  "res\\ICON101_1.ico"
+
+// ---------------------------------------------------------------------------
+// Bitmap (sprite sheet 381x400)
+// ---------------------------------------------------------------------------
+IDB_GAMEPIECES  BITMAP  "res\\BITMAP501_1.bmp"
+
+// ---------------------------------------------------------------------------
+// Board data (IKL format)
+// ---------------------------------------------------------------------------
+IDR_BOARDDATA  IKL  "res\\IKL20001_1.bin"
+
+// ---------------------------------------------------------------------------
+// Menu
+// ---------------------------------------------------------------------------
+IDR_MENU MENU
+BEGIN
+    POPUP "&Game"
+    BEGIN
+        MENUITEM "&New Game\tF2",       IDM_NEWGAME
+        MENUITEM "&Pause",              IDM_PAUSE
+        MENUITEM "&Clear Ink",          IDM_CLEARINK
+        MENUITEM SEPARATOR
+        MENUITEM "E&xit\tAlt+X",        IDM_EXIT
+    END
+    POPUP "&Difficulty"
+    BEGIN
+        MENUITEM "&Beginner",           IDM_BEGINNER
+        MENUITEM "&Novice",             IDM_NOVICE
+        MENUITEM "&Intermediate",       IDM_INTERMEDIATE
+        MENUITEM "&Advanced",           IDM_ADVANCED
+        MENUITEM "E&xpert",             IDM_EXPERT
+    END
+    POPUP "&Help"
+    BEGIN
+        MENUITEM "&Help Topics\tF1",    IDM_HELP
+        MENUITEM SEPARATOR
+        MENUITEM "&About",              IDM_ABOUT
+    END
+END
+
+// ---------------------------------------------------------------------------
+// Accelerators
+// ---------------------------------------------------------------------------
+IDR_ACCELERATOR ACCELERATORS
+BEGIN
+    VK_ESCAPE,  IDM_EXIT,      NOINVERT, VIRTKEY
+    VK_SPACE,   IDM_PAUSE,     NOINVERT, VIRTKEY
+    "X",        IDM_EXIT,      NOINVERT, ALT, VIRTKEY
+    VK_F1,      IDM_HELP,      VIRTKEY
+    VK_F2,      IDM_NEWGAME,   VIRTKEY
+END
+
+// ---------------------------------------------------------------------------
+// String Table
+// ---------------------------------------------------------------------------
+STRINGTABLE
+BEGIN
+    IDS_APPNAME         "InkBall"
+    IDS_GAMEOVER        "Game over!"
+    IDS_OUTOFTIME       "You ran out of time."
+    IDS_WRONGCOLOR      "A ball entered a hole of the wrong color."
+END
+
+STRINGTABLE
+BEGIN
+    IDS_ERROR           "Error"
+    IDS_BOARDLOADERROR  "Cannot load the game board. Please close other applications and try again."
+    IDS_DDRAWERROR      "Failed initializing DirectDraw."
+    IDS_NOFILES         "No files in this directory."
+    IDS_BADCMDLINE      "Invalid command line arguments"
+    IDS_LICENSEDENY     "Windows cannot open this program because it has been prevented by a software restriction policy. For more information please contact your system administrator."
+    IDS_HELPERROR       "The Help topic failed to appear."
+    IDS_GENERALERROR    "InkBall is not working on your computer right now. Restart your computer, and then try again. If the problem persists, contact your system administrator."
+    IDS_TERMINALSVC     "You are running in a terminal services session, which is not supported."
+    IDS_CUSTOM          "&Custom"
+END
+
+STRINGTABLE
+BEGIN
+    IDS_TITLE           "InkBall"
+    IDS_DESCRIPTION     "Guide balls into holes by drawing ink strokes with a mouse or tablet pen."
+END
+
+// ---------------------------------------------------------------------------
+// Version Info
+// ---------------------------------------------------------------------------
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION    6,0,6000,16386
+PRODUCTVERSION 6,0,6000,16386
+FILEFLAGSMASK  VS_FFI_FILEFLAGSMASK
+FILEFLAGS      0x0
+FILEOS         VOS_NT_WINDOWS32
+FILETYPE       VFT_APP
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName",      "Microsoft Corporation"
+            VALUE "FileDescription",  "Executable for InkBall Game"
+            VALUE "FileVersion",      "6.0.6000.16386 (vista_rtm.061101-2205)"
+            VALUE "InternalName",     "InkBall.exe"
+            VALUE "LegalCopyright",   "\xA9 Microsoft Corporation. All rights reserved."
+            VALUE "OriginalFilename", "InkBall.exe"
+            VALUE "ProductName",      "Microsoft\xAE Windows\xAE Operating System"
+            VALUE "ProductVersion",   "6.0.6000.16386"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 0x04B0
+    END
+END
