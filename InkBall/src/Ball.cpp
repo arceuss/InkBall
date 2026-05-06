@@ -64,14 +64,14 @@ BallPoints::BallPoints(int diameter)
 // CBall constructor variants
 // ---------------------------------------------------------------------------
 CBall::CBall()
-    : m_bActive(0), m_bAlive(0), m_nBallIndex(0), m_nBallColor(0),
+    : m_bActive(0), m_bAlive(0), m_nBallIndex(0),
       m_nTallness(0), m_nPointIndex(0)
 {
-    memset(m_pad184, 0, sizeof(m_pad184));
+    memset(m_aCollisionFlags, 0, sizeof(m_aCollisionFlags));
 }
 
 CBall::CBall(BitmapRect* pBitmapRect, int color, int addToMoveList, int size)
-    : m_bActive(0), m_bAlive(0), m_nBallIndex(0), m_nBallColor(color),
+    : m_bActive(0), m_bAlive(0), m_nBallIndex(0),
       m_nTallness(0), m_nPointIndex(0), m_ballPoints(size)
 {
     m_pBitmapRect = pBitmapRect;
@@ -82,7 +82,7 @@ CBall::CBall(BitmapRect* pBitmapRect, int color, int addToMoveList, int size)
     m_saveHeight = size;
     m_scaleX = 1.0;
     m_scaleY = 1.0;
-    memset(m_pad184, 0, sizeof(m_pad184));
+    memset(m_aCollisionFlags, 0, sizeof(m_aCollisionFlags));
 
     // dwords [148] = 0 already
     // m_nRefCount (dword +37) = default from CMovingObject
@@ -231,8 +231,10 @@ int CBall::Collide(CBall* other)
 
     if (r1 + r2 <= dist) {
         // Not intersecting - clear collision flags
-        m_pad184[other->m_nBallIndex] = 0;
-        other->m_pad184[m_nBallIndex] = 0;
+        if (other->m_nBallIndex >= 0 && other->m_nBallIndex < MAX_BALLS)
+            m_aCollisionFlags[other->m_nBallIndex] = 0;
+        if (m_nBallIndex >= 0 && m_nBallIndex < MAX_BALLS)
+            other->m_aCollisionFlags[m_nBallIndex] = 0;
         return 0;
     }
 
@@ -262,8 +264,10 @@ int CBall::Collide(CBall* other)
     other->m_velY += impulse * m_scaleX * ny;
 
     // Set collision flags
-    m_pad184[other->m_nBallIndex] = 1;
-    other->m_pad184[m_nBallIndex] = 1;
+    if (other->m_nBallIndex >= 0 && other->m_nBallIndex < MAX_BALLS)
+        m_aCollisionFlags[other->m_nBallIndex] = 1;
+    if (m_nBallIndex >= 0 && m_nBallIndex < MAX_BALLS)
+        other->m_aCollisionFlags[m_nBallIndex] = 1;
 
     return 1;
 }

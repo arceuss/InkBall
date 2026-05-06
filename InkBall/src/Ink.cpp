@@ -123,6 +123,8 @@ HRESULT CInk::Init()
     m_nStrokeCount = 0;
     m_nCurrentStroke = -1;
     m_bDrawing = 0;
+    m_bHasInkUpdate = 0;
+    SetRectEmpty(&m_rcInkUpdate);
 
     // Initialize ink space rect from window client area
     // Original does this in CGameBoard::CGameBoard when creating CInk
@@ -143,6 +145,62 @@ void CInk::OnDisplayChange()
         GetClientRect(g_hWnd, &g_rcClient);
         g_rcInkSpace = g_rcClient;
     }
+}
+
+void CInk::AddInkUpdateRect(const RECT* prc)
+{
+    if (!prc) return;
+
+    RECT rc = *prc;
+    if (g_pCGameBoard) {
+        RECT rcBoard;
+        rcBoard.left   = g_pCGameBoard->m_nBoardLeft;
+        rcBoard.top    = g_pCGameBoard->m_nBoardTop;
+        rcBoard.right  = g_pCGameBoard->m_nBoardRight;
+        rcBoard.bottom = g_pCGameBoard->m_nBoardBottom;
+        if (!IntersectRect(&rc, &rc, &rcBoard))
+            return;
+    }
+
+    if (m_bHasInkUpdate) {
+        UnionRect(&m_rcInkUpdate, &m_rcInkUpdate, &rc);
+    } else {
+        m_rcInkUpdate = rc;
+        m_bHasInkUpdate = 1;
+    }
+}
+
+void CInk::AddStrokeUpdateRect(const InkStroke& stroke)
+{
+    if (stroke.nPoints <= 0) return;
+
+    RECT rc;
+    rc.left = rc.right = stroke.pts[0].x;
+    rc.top = rc.bottom = stroke.pts[0].y;
+
+    for (int i = 1; i < stroke.nPoints; i++) {
+        if (stroke.pts[i].x < rc.left)   rc.left = stroke.pts[i].x;
+        if (stroke.pts[i].x > rc.right)  rc.right = stroke.pts[i].x;
+        if (stroke.pts[i].y < rc.top)    rc.top = stroke.pts[i].y;
+        if (stroke.pts[i].y > rc.bottom) rc.bottom = stroke.pts[i].y;
+    }
+
+    InflateRect(&rc, INK_DIRTY_PADDING, INK_DIRTY_PADDING);
+    AddInkUpdateRect(&rc);
+}
+
+void CInk::AddFullBoardUpdateRect()
+{
+    RECT rc;
+    if (g_pCGameBoard) {
+        rc.left   = g_pCGameBoard->m_nBoardLeft;
+        rc.top    = g_pCGameBoard->m_nBoardTop;
+        rc.right  = g_pCGameBoard->m_nBoardRight;
+        rc.bottom = g_pCGameBoard->m_nBoardBottom;
+    } else {
+        rc = g_rcInkSpace;
+    }
+    AddInkUpdateRect(&rc);
 }
 
 // ---------------------------------------------------------------------------
@@ -189,12 +247,30 @@ int CInk::HitCircleTest(POINT* pt, int radius, int bErase)
 {
     if (!m_bInkEnabled || m_nStrokeCount == 0) return 0;
 
-    int testRadius = radius + INK_PEN_WIDTH;  // account for pen thickness
+    // Original HitCircleTest converts display coordinates to ink space by *10
+    // and relies on Tablet PC hit-testing with a 100 HIMETRIC pen width.
+    // The mouse fallback therefore uses the same visible model: ~10px ink,
+    // with collision padded by the 5px visual half-width.
+    int testRadius = radius + INK_COLLISION_HALF_WIDTH;
 
     for (int s = 0; s < m_nStrokeCount; s++) {
         InkStroke& stroke = m_aStrokes[s];
-        if (stroke.nPoints < 2) continue;
+        if (stroke.nPoints <= 0) continue;
         // In-progress strokes ARE tested (original does not skip them)
+
+        if (stroke.nPoints == 1) {
+            if (LineCircleIntersect(stroke.pts[0], stroke.pts[0], *pt, testRadius)) {
+                if (bErase) {
+                    if (s == m_nCurrentStroke) {
+                        m_bDrawing = 0;
+                        m_nCurrentStroke = -1;
+                    }
+                    EraseStroke(s);
+                }
+                return 1;
+            }
+            continue;
+        }
 
         for (int i = 0; i < stroke.nPoints - 1; i++) {
             if (LineCircleIntersect(stroke.pts[i], stroke.pts[i + 1], *pt, testRadius)) {
@@ -252,8 +328,8 @@ void CInk::RedrawAllStrokes()
 
             for (int i = 0; i < stroke.nPoints - 1; i++) {
                 graphics.DrawLine(&pen,
-                    stroke.pts[i].x, stroke.pts[i].y,
-                    stroke.pts[i + 1].x, stroke.pts[i + 1].y);
+                    (INT)stroke.pts[i].x, (INT)stroke.pts[i].y,
+                    (INT)stroke.pts[i + 1].x, (INT)stroke.pts[i + 1].y);
             }
         }
     }
@@ -272,21 +348,18 @@ BOOL CInk::GetInkUpdateRect(RECT* prc)
     // If ink needs full redraw (e.g., after erase), re-render all strokes
     if (m_bInkRedraw) {
         m_bInkRedraw = 0;
+        BltBoardToInk(nullptr);
         DrawInkToSurface(nullptr);
     }
 
     if (m_bInkModified) {
         m_bInkModified = 0;
-        // Return the playing area as the ink update rect
-        if (g_pCGameBoard) {
-            prc->left   = g_pCGameBoard->m_nBoardLeft;
-            prc->top    = g_pCGameBoard->m_nBoardTop;
-            prc->right  = g_pCGameBoard->m_nBoardRight;
-            prc->bottom = g_pCGameBoard->m_nBoardBottom;
-        } else {
-            *prc = g_rcInkSpace;
+        if (m_bHasInkUpdate) {
+            *prc = m_rcInkUpdate;
+            SetRectEmpty(&m_rcInkUpdate);
+            m_bHasInkUpdate = 0;
+            return TRUE;
         }
-        return TRUE;
     }
 
     return FALSE;
@@ -302,6 +375,8 @@ void CInk::ClearInk()
     m_bDrawing = 0;
     m_bInkModified = 0;
     m_bInkRedraw = 1;
+    m_bHasInkUpdate = 0;
+    SetRectEmpty(&m_rcInkUpdate);
 
     if (g_pDisplay)
         g_pDisplay->ClearInk();
@@ -327,6 +402,8 @@ void CInk::OnMouseDown(int x, int y)
     m_nCurrentStroke = idx;
     m_nStrokeCount++;
     m_bDrawing = 1;
+    AddStrokeUpdateRect(m_aStrokes[idx]);
+    m_bInkModified = 1;
 }
 
 // ---------------------------------------------------------------------------
@@ -366,20 +443,21 @@ void CInk::OnMouseMove(int x, int y)
                     pen.SetEndCap(Gdiplus::LineCapRound);
                     pen.SetLineJoin(Gdiplus::LineJoinRound);
 
-                    graphics.DrawLine(&pen, lastPt.x, lastPt.y, x, y);
+                    graphics.DrawLine(&pen, (INT)lastPt.x, (INT)lastPt.y, (INT)x, (INT)y);
                 }
                 pSurf->ReleaseDC(hdc);
             }
         }
 
-        // Queue display update for the segment area (with padding for AA fringe)
-        int pad = (int)(INK_RENDER_WIDTH) + 2;
+        // Track the dirty rect for GetInkUpdateRect. Original expands the
+        // active stroke bounds by 200 ink units, i.e. 20 display pixels.
+        int pad = INK_DIRTY_PADDING;
         RECT rcSeg;
         rcSeg.left   = (lastPt.x < x ? lastPt.x : x) - pad;
         rcSeg.top    = (lastPt.y < y ? lastPt.y : y) - pad;
         rcSeg.right  = (lastPt.x > x ? lastPt.x : x) + pad;
         rcSeg.bottom = (lastPt.y > y ? lastPt.y : y) + pad;
-        AddDisplayUpdateRect(&rcSeg);
+        AddInkUpdateRect(&rcSeg);
     }
 
     m_bInkModified = 1;
@@ -400,6 +478,7 @@ void CInk::OnMouseUp(int x, int y)
         stroke.nPoints++;
     }
     stroke.bActive = FALSE;
+    AddStrokeUpdateRect(stroke);
 
     m_bDrawing = 0;
     m_nCurrentStroke = -1;
@@ -425,22 +504,11 @@ void CInk::EraseStroke(int index)
     else if (m_nCurrentStroke == index)
         m_nCurrentStroke = -1;
 
-    // Need to redraw ink buffer (clear and re-render remaining strokes)
-    if (g_pDisplay)
-        g_pDisplay->ClearInk();
-
-    // Copy board to ink buffer first
-    if (g_pCGameBoard) {
-        RECT rcBoard;
-        rcBoard.left   = g_pCGameBoard->m_nBoardLeft;
-        rcBoard.top    = g_pCGameBoard->m_nBoardTop;
-        rcBoard.right  = g_pCGameBoard->m_nBoardRight;
-        rcBoard.bottom = g_pCGameBoard->m_nBoardBottom;
-        g_pCGameBoard->BltBoardToInk(&rcBoard);
-    }
-
-    // Re-draw remaining strokes
+    // Original erase rebuilds ink from the board buffer before drawing
+    // retained strokes; this prevents stale pixels from deleted strokes.
+    BltBoardToInk(nullptr);
     RedrawAllStrokes();
+    AddFullBoardUpdateRect();
     m_bInkModified = 1;
 }
 

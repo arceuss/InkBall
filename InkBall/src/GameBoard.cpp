@@ -568,8 +568,8 @@ HRESULT CGameBoard::InitDirectDraw()
     IDirectDrawSurface7* pInkSurf = g_pDisplay->GetInkBuffer();
     if (pInkSurf) {
         DDCOLORKEY ck;
-        ck.dwColorSpaceLowValue  = 0x10101;
-        ck.dwColorSpaceHighValue = 0xFFFFFF;
+        ck.dwColorSpaceLowValue  = g_pDisplay->ConvertGDIColor(0x10101);
+        ck.dwColorSpaceHighValue = g_pDisplay->ConvertGDIColor(0xFFFFFF);
         pInkSurf->SetColorKey(DDCKEY_SRCBLT, &ck);
     }
 

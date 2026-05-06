@@ -52,8 +52,7 @@ public:
     int         m_bActive;     // offset +172 (dword +43)
     int         m_bAlive;      // offset +176 (dword +44)
     int         m_nBallIndex;  // offset +180 (dword +45)
-    int         m_pad184[2];   // padding
-    int         m_nBallColor;  // offset +192 (dword +48)
+    int         m_aCollisionFlags[MAX_BALLS]; // offset +184 (dword +46), indexed by ball number
     int         m_nTallness;   // used for collision geometry
     BallPoints  m_ballPoints;  // collision test points
     int         m_nPointIndex; // current test point index

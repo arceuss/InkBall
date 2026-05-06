@@ -199,9 +199,9 @@ HRESULT CDisplay::CreateWindowedDisplay(HWND hWnd, int nWidth, int nHeight)
     hr = m_pDD->CreateSurface(&ddsd, &m_pBackBuffer, nullptr);
     if (FAILED(hr)) return hr;
 
-    // Spare buffer (same size)
-    hr = m_pDD->CreateSurface(&ddsd, &m_pSpareBuffer, nullptr);
-    if (FAILED(hr)) return hr;
+    // Original windowed path creates front/back/ink/board surfaces here;
+    // offset +32 remains unused in this path.
+    m_pSpareBuffer = nullptr;
 
     // Ink buffer
     hr = m_pDD->CreateSurface(&ddsd, &m_pInkBuffer, nullptr);

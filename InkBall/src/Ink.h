@@ -109,8 +109,11 @@ public:
 // ---------------------------------------------------------------------------
 
 #define MAX_INK_POINTS  512
-#define INK_PEN_WIDTH   3       // collision half-width offset
-#define INK_RENDER_WIDTH 10.0f  // GDI+ visual pen width (anti-aliased, ~10px matching original)
+#define INK_TO_DISPLAY_SCALE 10
+#define INK_PEN_WIDTH_INK 100.0f
+#define INK_RENDER_WIDTH 10.0f
+#define INK_COLLISION_HALF_WIDTH ((int)(INK_RENDER_WIDTH / 2.0f))
+#define INK_DIRTY_PADDING 20     // original expands stroke bounds by 200 ink units
 
 struct InkStroke {
     POINT   pts[MAX_INK_POINTS];
@@ -134,10 +137,13 @@ public:
     int       m_nStrokeCount;
     int       m_nCurrentStroke;  // index of stroke being drawn, or -1
     int       m_bDrawing;        // currently drawing
+    RECT      m_rcInkUpdate;     // mouse fallback dirty rect in display coords
+    int       m_bHasInkUpdate;
 
     CInk() : m_vtable(nullptr), m_pad1(0), m_pad2(0),
              m_bInkModified(0), m_bInkRedraw(0), m_bInkEnabled(0),
-             m_nStrokeCount(0), m_nCurrentStroke(-1), m_bDrawing(0) {}
+             m_nStrokeCount(0), m_nCurrentStroke(-1), m_bDrawing(0),
+             m_bHasInkUpdate(0) { SetRectEmpty(&m_rcInkUpdate); }
     ~CInk();
 
     HRESULT Init();
@@ -156,6 +162,9 @@ public:
 
 private:
     int     LineCircleIntersect(POINT a, POINT b, POINT center, int radius);
+    void    AddInkUpdateRect(const RECT* prc);
+    void    AddStrokeUpdateRect(const InkStroke& stroke);
+    void    AddFullBoardUpdateRect();
 };
 
 // Free helpers
